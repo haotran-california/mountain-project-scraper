@@ -1,28 +1,29 @@
 const cheerio = require('cheerio');
-const requestPromise = require('request-promise');
+const axios = require('axios')
 const { writeFile } = require('fs-extra');
 const { gray, yellow } = require('chalk');
 
 const INDENTATION = 2;
 
 // Request the given url, load content into cheerio parser, handle errors
-function request(url) {
-  return new Promise(resolve => {
-    requestPromise({
-      uri: url,
-      transform: cheerio.load,
-      headers: { 'Connection': 'Keep-Alive' }
-    })
-    .then(data => {
-      process.stdout.write(gray('+'));
-      return data;
-    })
-    .then(resolve)
-    .catch(() => {
-      process.stdout.write(yellow('-'));
-      return request(url).then(resolve);
+async function request(url, retries = 3) {
+  try {
+    const { data: html } = await axios.get(url, {
+      headers: {
+        'Connection': 'Keep-Alive',
+      }
     });
-  });
+
+    const reqData = cheerio.load(html);
+    process.stdout.write(gray('+'));
+    return reqData;
+
+  } catch (err) {
+    process.stdout.write(yellow('-'));
+
+    if (retries === 0) throw err;
+    return request(url, retries - 1);
+  }
 }
 
 // Returns a promise that writes data to a file then resolvew with the data
